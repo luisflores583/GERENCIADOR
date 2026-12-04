@@ -8,6 +8,7 @@ import {
   type ModeloChave,
   type ResultadoRegistrado,
 } from "@/engine/dupla-eliminacao";
+import { partidaEntraNaFila } from "@/engine/fila";
 import { validarTrocaDeQuadra, type PartidaOperacional, type QuadraOperacional } from "@/engine/quadras";
 import { validarNaipe } from "@/engine/naipe";
 import { ALGORITMO_SORTEIO, ordemDasVagas, sortearEquipes, validarElenco, type ModoVagas } from "@/engine/sorteio";
@@ -698,7 +699,17 @@ export async function retomarPartida(adminId: string, partidaId: string) {
 export async function devolverPartida(adminId: string, partidaId: string) {
   return operacaoDePartida(adminId, partidaId, async (tx, partida) => {
     if (partida.status !== "AGENDADA") throw new ErroDeRegra("Só uma partida agendada pode voltar para a fila.");
-    await tx.partida.update({ where: { id: partida.id }, data: { status: "PRONTA", quadraId: null } });
+    await tx.partida.update({ where: { id: partida.id }, data: { status: "PRONTA", quadraId: null, adiantadaEm: null } });
+    await distribuirTorneio(tx, partida.torneioId);
+  });
+}
+
+export async function adiantarPartida(adminId: string, partidaId: string) {
+  return operacaoDePartida(adminId, partidaId, async (tx, partida) => {
+    if (!partidaEntraNaFila(partida.status, partida.equipeAId, partida.equipeBId)) {
+      throw new ErroDeRegra("Só um jogo com os dois adversários definidos pode ser adiantado.");
+    }
+    await tx.partida.update({ where: { id: partida.id }, data: { adiantadaEm: new Date() } });
     await distribuirTorneio(tx, partida.torneioId);
   });
 }

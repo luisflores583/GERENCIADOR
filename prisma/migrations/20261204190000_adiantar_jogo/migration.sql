@@ -1,0 +1,1 @@
+ALTER TABLE "Partida" ADD COLUMN "adiantadaEm" TIMESTAMP(3);

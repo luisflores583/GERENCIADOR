@@ -14,6 +14,7 @@ import { rotuloDaPartida } from "@/engine/folha-16";
 import { rotuloDaPartida32, textoDaVaga } from "@/engine/folha-32";
 import { ROTULO_PARTIDA } from "@/lib/rotulos";
 import {
+  acaoAdiantar,
   acaoConfirmarPlacar,
   acaoCorrigirPlacar,
   acaoDevolver,
@@ -53,6 +54,7 @@ export default async function Jogos({ params }: { params: Promise<{ id: string }
     equipeAId: partida.equipeAId,
     equipeBId: partida.equipeBId,
     prontaEm: partida.prontaEm?.getTime() ?? 0,
+    adiantadaEm: partida.adiantadaEm?.getTime() ?? null,
     inicioEm: partida.inicioEm?.getTime() ?? null,
     fimEm: partida.fimEm?.getTime() ?? null,
   }));
@@ -210,6 +212,12 @@ export default async function Jogos({ params }: { params: Promise<{ id: string }
                     <Formulario acao={acaoDevolver} className="w-auto">
                       <input type="hidden" name="partidaId" value={partida.id} />
                       <Botao type="submit" variante="fantasma">Devolver à fila</Botao>
+                    </Formulario>
+                  ) : null}
+                  {partida.status === "PRONTA" && partida.equipeA && partida.equipeB && indice > 0 ? (
+                    <Formulario acao={acaoAdiantar} className="w-auto">
+                      <input type="hidden" name="partidaId" value={partida.id} />
+                      <Botao type="submit" variante="secundario">Adiantar jogo</Botao>
                     </Formulario>
                   ) : null}
                 </div>

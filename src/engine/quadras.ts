@@ -25,6 +25,7 @@ export interface PartidaOperacional {
   fimEm: number | null;
   ladoFila?: LadoDaFila;
   ordem?: number;
+  adiantadaEm?: number | null;
 }
 
 export interface QuadraOperacional {
@@ -97,6 +98,7 @@ export function distribuirQuadras(entrada: {
     rodada: partida.rodada,
     ordem: partida.ordem ?? partida.rodada * 1000,
     lado: ladoEfetivo(partida),
+    adiantadaEm: partida.adiantadaEm ?? null,
   }));
   const ocupando = partidas.filter((partida) => OCUPANDO.has(partida.status)).map((partida) => ({ lado: ladoEfetivo(partida) }));
   let ultimo: { lado: LadoDaFila; quando: number } | null = null;
@@ -111,9 +113,10 @@ export function distribuirQuadras(entrada: {
     if (quando == null) continue;
     if (!ultimo || quando >= ultimo.quando) ultimo = { lado, quando };
   }
+  const automaticas = itens.filter((item) => item.adiantadaEm == null);
   const inicio = escolherInicio(
-    itens.filter((item) => item.lado === "VENCEDORES"),
-    itens.filter((item) => item.lado === "PERDEDORES"),
+    automaticas.filter((item) => item.lado === "VENCEDORES"),
+    automaticas.filter((item) => item.lado === "PERDEDORES"),
     ocupando,
     ultimo?.lado ?? null,
   );

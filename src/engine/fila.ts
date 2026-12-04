@@ -13,6 +13,7 @@ export type ItemOrdenado = {
   rodada: number;
   ordem: number;
   lado: LadoDaFila;
+  adiantadaEm?: number | null;
 };
 
 export type EntradaDaFila = {
@@ -29,6 +30,7 @@ export type EntradaDaFila = {
   prontaEm: number;
   inicioEm: number | null;
   fimEm: number | null;
+  adiantadaEm?: number | null;
 };
 
 const OCUPANDO = new Set(["AGENDADA", "EM_ANDAMENTO", "PAUSADA"]);
@@ -113,6 +115,14 @@ export function escolherInicio(
 }
 
 export function ordenarFila<T extends ItemOrdenado>(itens: readonly T[], inicio: "VENCEDORES" | "PERDEDORES" | null): T[] {
+  const adiantadas = itens
+    .filter((item) => item.adiantadaEm != null)
+    .sort((a, b) => (b.adiantadaEm ?? 0) - (a.adiantadaEm ?? 0) || compararEspera(a, b));
+  const fila = itens.filter((item) => item.adiantadaEm == null);
+  return [...adiantadas, ...ordenarPorLado(fila, inicio)];
+}
+
+function ordenarPorLado<T extends ItemOrdenado>(itens: readonly T[], inicio: "VENCEDORES" | "PERDEDORES" | null): T[] {
   const vencedores = itens.filter((item) => item.lado === "VENCEDORES").sort(compararEspera);
   const perdedores = itens.filter((item) => item.lado === "PERDEDORES").sort(compararEspera);
   const outros = itens.filter((item) => item.lado === "OUTRO").sort(compararEspera);
@@ -173,6 +183,7 @@ export function montarItens(entradas: readonly EntradaDaFila[], lados = classifi
     rodada: entrada.rodada,
     ordem: ordemNaFolha(entrada.codigo, entrada.posicao),
     lado: ladoDoCodigo(lados, entrada.codigo),
+    adiantadaEm: entrada.adiantadaEm ?? null,
   }));
 }
 
@@ -203,12 +214,13 @@ export function ordenarEntradas(entradas: readonly EntradaDaFila[]): EntradaDaFi
   );
   const itens = montarItens(entradas, lados);
   const prontas = itens.filter((item) => partidaEntraNaFila(item.entrada.status, item.entrada.equipeAId, item.entrada.equipeBId));
+  const automaticas = prontas.filter((item) => item.adiantadaEm == null);
   const ocupando = itens
     .filter((item) => OCUPANDO.has(item.entrada.status))
     .map((item) => ({ lado: item.lado }));
   const inicio = escolherInicio(
-    prontas.filter((item) => item.lado === "VENCEDORES"),
-    prontas.filter((item) => item.lado === "PERDEDORES"),
+    automaticas.filter((item) => item.lado === "VENCEDORES"),
+    automaticas.filter((item) => item.lado === "PERDEDORES"),
     ocupando,
     ultimoLadoJogando(entradas, lados),
   );

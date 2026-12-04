@@ -341,6 +341,7 @@ model Partida {
   status          StatusPartida
   quadraId        String?
   prontaEm        DateTime?
+  adiantadaEm     DateTime?
   inicioEm        DateTime?
   fimEm           DateTime?
   ordemConclusao  Int?

@@ -78,6 +78,7 @@ export async function montarPainel(slug: string): Promise<PainelDTO | null> {
     equipeAId: partida.equipeAId,
     equipeBId: partida.equipeBId,
     prontaEm: partida.prontaEm?.getTime() ?? 0,
+    adiantadaEm: partida.adiantadaEm?.getTime() ?? null,
     inicioEm: partida.inicioEm?.getTime() ?? null,
     fimEm: partida.fimEm?.getTime() ?? null,
   }));

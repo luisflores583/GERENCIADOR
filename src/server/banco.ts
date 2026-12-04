@@ -230,6 +230,7 @@ export async function distribuirTorneio(tx: Tx, torneioId: string, agora = new D
     equipeBId: partida.equipeBId,
     quadraId: partida.quadraId,
     prontaEm: partida.prontaEm?.getTime() ?? 0,
+    adiantadaEm: partida.adiantadaEm?.getTime() ?? null,
     inicioEm: partida.inicioEm?.getTime() ?? null,
     fimEm: partida.fimEm?.getTime() ?? null,
     ladoFila: lados.get(partida.codigo) ?? "OUTRO",

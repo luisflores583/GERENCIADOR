@@ -35,6 +35,7 @@ import {
   removerMembro,
 } from "@/server/inscricoes";
 import {
+  adiantarPartida,
   confirmarResultado,
   confirmarSorteioConfrontos,
   confirmarSorteioEquipes,
@@ -790,6 +791,11 @@ export async function acaoRetomarPartida(_estado: EstadoAcao, form: FormData): P
 export async function acaoDevolver(_estado: EstadoAcao, form: FormData): Promise<EstadoAcao> {
   const admin = await exigirAdmin();
   return acaoSimples(() => devolverPartida(admin.id, texto(form, "partidaId")), "Partida devolvida à fila.", "quadra");
+}
+
+export async function acaoAdiantar(_estado: EstadoAcao, form: FormData): Promise<EstadoAcao> {
+  const admin = await exigirAdmin();
+  return acaoSimples(() => adiantarPartida(admin.id, texto(form, "partidaId")), "Jogo adiantado na fila.", "fila");
 }
 
 export async function acaoTrocarQuadra(_estado: EstadoAcao, form: FormData): Promise<EstadoAcao> {

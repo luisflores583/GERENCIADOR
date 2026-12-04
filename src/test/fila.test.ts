@@ -246,4 +246,98 @@ describe("fila equilibrada", () => {
     expect(agendadas).toEqual(["w1", "l1"]);
     expect(duas.fila).toEqual(["w2", "l2"]);
   });
+
+  it("puxa para a frente só o jogo que já tem os dois adversários", () => {
+    const dezesseis = criarEstadoInicial(ids(12), "FOLHA_16");
+    const fila16 = ordenarEntradas(
+      dezesseis.partidas.map((partida) => ({
+        ...entrada(partida, 1),
+        adiantadaEm: partida.id === "7" || partida.status !== "PRONTA" ? 50 : null,
+      })),
+    );
+    expect(fila16.map((partida) => partida.codigo)).toEqual(["7", "2", "3", "6"]);
+    expect(fila16.every((partida) => partida.status === "PRONTA")).toBe(true);
+
+    let generica = criarEstadoInicial(ids(8));
+    generica = vencer(generica, "V1-0");
+    generica = vencer(generica, "V1-1");
+    const filaGenerica = ordenarEntradas(
+      generica.partidas.map((partida) => {
+        const antiga = partida.id === "V1-2" || partida.id === "V1-3";
+        return {
+          ...entrada(
+            partida,
+            partida.status === "CONCLUIDA" ? 1 : antiga ? 1 : 5,
+            partida.status === "CONCLUIDA" ? 4 : null,
+          ),
+          adiantadaEm: partida.id === "V2-0" || partida.status === "AGUARDANDO" || partida.status === "BYE" ? 80 : null,
+        };
+      }),
+    );
+    expect(filaGenerica.map((partida) => partida.codigo)).toEqual(["V2-0", "P1-0", "V1-2", "V1-3"]);
+
+    const folha32 = criarEstadoInicial(ids(24), "FOLHA_32");
+    const ajustes = new Map([
+      ["18", { prontaEm: 8, equipeAId: "a", equipeBId: "b" }],
+      ["42", { prontaEm: 8, equipeAId: "c", equipeBId: "d" }],
+      ["17", { prontaEm: 2, equipeAId: "e", equipeBId: "f" }],
+      ["41", { prontaEm: 9, equipeAId: "g", equipeBId: "h", adiantadaEm: 30 }],
+    ]);
+    const manual = folha32.partidas.map((partida) => {
+      const ajuste = ajustes.get(partida.id);
+      if (!ajuste) {
+        return { ...entrada(partida, 1), status: "AGUARDANDO", equipeAId: null, equipeBId: null, adiantadaEm: 90 };
+      }
+      return {
+        ...entrada(partida, ajuste.prontaEm),
+        status: "PRONTA",
+        equipeAId: ajuste.equipeAId,
+        equipeBId: ajuste.equipeBId,
+        adiantadaEm: "adiantadaEm" in ajuste ? ajuste.adiantadaEm : null,
+      };
+    });
+    expect(ordenarEntradas(manual).map((partida) => partida.codigo)).toEqual(["41", "17", "18", "42"]);
+
+    const adiantada = distribuirQuadras({
+      partidas: [
+        operacional({ id: "w0", status: "CONCLUIDA", ladoFila: "VENCEDORES", fimEm: 50, prontaEm: 1 }),
+        operacional({ id: "w1", status: "PRONTA", ladoFila: "VENCEDORES", prontaEm: 10, ordem: 11, adiantadaEm: 90 }),
+        operacional({
+          id: "l1",
+          status: "PRONTA",
+          chave: "PERDEDORES",
+          ladoFila: "PERDEDORES",
+          prontaEm: 40,
+          ordem: 17,
+        }),
+        operacional({
+          id: "espera",
+          status: "AGUARDANDO",
+          chave: "PERDEDORES",
+          ladoFila: "PERDEDORES",
+          equipeBId: null,
+          prontaEm: 0,
+          ordem: 1,
+          adiantadaEm: 200,
+        }),
+        operacional({
+          id: "folga",
+          status: "BYE",
+          equipeBId: null,
+          ladoFila: "VENCEDORES",
+          prontaEm: 0,
+          ordem: 1,
+          adiantadaEm: 200,
+        }),
+      ],
+      quadras: [QUADRA],
+      agora: 80,
+      maxSimultaneas: 1,
+      descansoMinutos: 0,
+    });
+    expect(adiantada.partidas.find((partida) => partida.id === "w1")?.status).toBe("AGENDADA");
+    expect(adiantada.fila).toEqual(["l1"]);
+    expect(adiantada.partidas.find((partida) => partida.id === "folga")?.status).toBe("BYE");
+    expect(adiantada.partidas.find((partida) => partida.id === "espera")?.status).toBe("AGUARDANDO");
+  });
 });

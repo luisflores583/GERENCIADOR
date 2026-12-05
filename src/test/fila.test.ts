@@ -8,7 +8,7 @@ import {
 } from "@/engine/fila";
 import { rotuloDaPartida } from "@/engine/folha-16";
 import { rotuloDaPartida32 } from "@/engine/folha-32";
-import { distribuirQuadras, type PartidaOperacional, type QuadraOperacional } from "@/engine/quadras";
+import { distribuirQuadras, listarQuadrasLivres, type PartidaOperacional, type QuadraOperacional } from "@/engine/quadras";
 
 const QUADRA: QuadraOperacional = { id: "q1", habilitada: true, indisponivelAte: null };
 
@@ -245,6 +245,25 @@ describe("fila equilibrada", () => {
     const agendadas = duas.partidas.filter((partida) => partida.status === "AGENDADA").map((partida) => partida.id);
     expect(agendadas).toEqual(["w1", "l1"]);
     expect(duas.fila).toEqual(["w2", "l2"]);
+  });
+
+  it("oferece quadra livre para adiantar um jogo que ainda não está agendado", () => {
+    const quadras = [
+      { id: "q1", nome: "Quadra 1", habilitada: true, indisponivelAte: null },
+      { id: "q2", nome: "Quadra 2", habilitada: true, indisponivelAte: null },
+      { id: "q3", nome: "Quadra 3", habilitada: false, indisponivelAte: null },
+    ];
+    const partidas = [
+      { status: "EM_ANDAMENTO", quadraId: "q1" },
+      { status: "PRONTA", quadraId: null },
+    ];
+    expect(
+      listarQuadrasLivres({ quadras, partidas, ocupadasFora: new Set(), agora: 10, maxSimultaneas: 2 }).map((quadra) => quadra.nome),
+    ).toEqual(["Quadra 2"]);
+    expect(listarQuadrasLivres({ quadras, partidas, ocupadasFora: new Set(), agora: 10, maxSimultaneas: 1 })).toEqual([]);
+    expect(
+      listarQuadrasLivres({ quadras, partidas, ocupadasFora: new Set(["q2"]), agora: 10, maxSimultaneas: 2 }),
+    ).toEqual([]);
   });
 
   it("puxa para a frente só o jogo que já tem os dois adversários", () => {

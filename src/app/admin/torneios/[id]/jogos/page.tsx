@@ -10,6 +10,7 @@ import { SeloPartida } from "@/components/selo";
 import { formatarDataHora } from "@/lib/formatacao";
 import { nomeDaFase, rodadasDaChaveDeVencedores } from "@/engine/dupla-eliminacao";
 import { classificarLados, ordenarEntradas, rotuloDoLado, type EntradaDaFila } from "@/engine/fila";
+import { listarQuadrasLivres } from "@/engine/quadras";
 import { rotuloDaPartida } from "@/engine/folha-16";
 import { rotuloDaPartida32, textoDaVaga } from "@/engine/folha-32";
 import { ROTULO_PARTIDA } from "@/lib/rotulos";
@@ -38,9 +39,31 @@ export default async function Jogos({ params }: { params: Promise<{ id: string }
         },
       },
       equipes: true,
+      quadras: { include: { quadra: true }, orderBy: [{ ordem: "asc" }, { id: "asc" }] },
     },
   });
   if (!torneio) notFound();
+  const agora = Date.now();
+  const ocupadasFora = await prisma.partida.findMany({
+    where: {
+      torneioId: { not: id },
+      status: { in: ["AGENDADA", "EM_ANDAMENTO", "PAUSADA"] },
+      quadraId: { not: null },
+    },
+    select: { quadraId: true },
+  });
+  const quadrasLivres = listarQuadrasLivres({
+    quadras: torneio.quadras.map((vinculo) => ({
+      id: vinculo.quadraId,
+      nome: vinculo.quadra.nome,
+      habilitada: vinculo.habilitada,
+      indisponivelAte: vinculo.indisponivelAte?.getTime() ?? null,
+    })),
+    partidas: torneio.partidas.map((partida) => ({ status: partida.status, quadraId: partida.quadraId })),
+    ocupadasFora: new Set(ocupadasFora.flatMap((partida) => (partida.quadraId ? [partida.quadraId] : []))),
+    agora,
+    maxSimultaneas: torneio.quadrasSimultaneas,
+  });
   const rodadas = rodadasDaChaveDeVencedores(Math.max(2, torneio.equipes.length));
   const entradasDaFila: EntradaDaFila[] = torneio.partidas.map((partida) => ({
     id: partida.id,
@@ -214,13 +237,28 @@ export default async function Jogos({ params }: { params: Promise<{ id: string }
                       <Botao type="submit" variante="fantasma">Devolver à fila</Botao>
                     </Formulario>
                   ) : null}
-                  {partida.status === "PRONTA" && partida.equipeA && partida.equipeB && indice > 0 ? (
-                    <Formulario acao={acaoAdiantar} className="w-auto">
-                      <input type="hidden" name="partidaId" value={partida.id} />
-                      <Botao type="submit" variante="secundario">Adiantar jogo</Botao>
-                    </Formulario>
-                  ) : null}
                 </div>
+                {partida.status === "PRONTA" && partida.equipeA && partida.equipeB && indice > 0 ? (
+                  <Formulario acao={acaoAdiantar} className="mt-3">
+                    <input type="hidden" name="partidaId" value={partida.id} />
+                    {quadrasLivres.length > 0 ? (
+                      <fieldset>
+                        <legend className="font-semibold text-navy">Quadra para adiantar</legend>
+                        <div className="flex flex-wrap gap-2">
+                          {quadrasLivres.map((quadra) => (
+                            <label key={quadra.id} className="flex min-h-14 items-center gap-3 rounded-2xl bg-white px-4">
+                              <input type="radio" name="quadraId" value={quadra.id} required className="h-5 w-5" />
+                              <span className="text-lg font-semibold">{quadra.nome}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+                    ) : (
+                      <p className="text-sm text-navy/70">Nenhuma quadra livre. O jogo só muda de lugar na fila.</p>
+                    )}
+                    <Botao type="submit" variante="secundario">Adiantar jogo</Botao>
+                  </Formulario>
+                ) : null}
                 {partida.status === "CONCLUIDA" ? (
                   <Formulario acao={acaoCorrigirPlacar} className="mt-4">
                     <input type="hidden" name="partidaId" value={partida.id} />

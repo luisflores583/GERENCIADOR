@@ -36,6 +36,10 @@ export interface QuadraOperacional {
 
 const OCUPANDO = new Set<StatusOperacional>(["AGENDADA", "EM_ANDAMENTO", "PAUSADA"]);
 
+function ocupaQuadra(status: string) {
+  return status === "AGENDADA" || status === "EM_ANDAMENTO" || status === "PAUSADA";
+}
+
 function ladoEfetivo(partida: PartidaOperacional): LadoDaFila {
   if (partida.ladoFila) return partida.ladoFila;
   if (partida.chave === "VENCEDORES") return "VENCEDORES";
@@ -143,6 +147,27 @@ export function distribuirQuadras(entrada: {
   }
 
   return { partidas, fila };
+}
+
+export function listarQuadrasLivres(entrada: {
+  quadras: readonly { id: string; nome: string; habilitada: boolean; indisponivelAte: number | null }[];
+  partidas: readonly { status: string; quadraId: string | null }[];
+  ocupadasFora: ReadonlySet<string>;
+  agora: number;
+  maxSimultaneas: number;
+}): { id: string; nome: string }[] {
+  const emQuadra = entrada.partidas.filter((partida) => ocupaQuadra(partida.status)).length;
+  if (emQuadra >= entrada.maxSimultaneas) return [];
+  const ocupadas = new Set(
+    entrada.partidas.filter((partida) => ocupaQuadra(partida.status) && partida.quadraId).map((partida) => partida.quadraId!),
+  );
+  return entrada.quadras
+    .filter((quadra) => {
+      if (!quadra.habilitada || ocupadas.has(quadra.id) || entrada.ocupadasFora.has(quadra.id)) return false;
+      if (quadra.indisponivelAte != null && quadra.indisponivelAte > entrada.agora) return false;
+      return true;
+    })
+    .map((quadra) => ({ id: quadra.id, nome: quadra.nome }));
 }
 
 export function validarTrocaDeQuadra(entrada: {

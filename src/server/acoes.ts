@@ -794,8 +794,17 @@ export async function acaoDevolver(_estado: EstadoAcao, form: FormData): Promise
 }
 
 export async function acaoAdiantar(_estado: EstadoAcao, form: FormData): Promise<EstadoAcao> {
-  const admin = await exigirAdmin();
-  return acaoSimples(() => adiantarPartida(admin.id, texto(form, "partidaId")), "Jogo adiantado na fila.", "fila");
+  try {
+    const admin = await exigirAdmin();
+    const resultado = await adiantarPartida(admin.id, texto(form, "partidaId"), texto(form, "quadraId") || null);
+    atualizarTelas(resultado, "fila");
+    return {
+      ok: true,
+      mensagem: resultado.naQuadra ? "Jogo adiantado e colocado na quadra." : "Jogo adiantado na fila.",
+    };
+  } catch (erro) {
+    return falha(erro);
+  }
 }
 
 export async function acaoTrocarQuadra(_estado: EstadoAcao, form: FormData): Promise<EstadoAcao> {

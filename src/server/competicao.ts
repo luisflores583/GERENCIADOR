@@ -9,12 +9,12 @@ import {
   type ResultadoRegistrado,
 } from "@/engine/dupla-eliminacao";
 import { partidaEntraNaFila } from "@/engine/fila";
-import { validarTrocaDeQuadra, type PartidaOperacional, type QuadraOperacional } from "@/engine/quadras";
+import { listarQuadrasLivres, validarTrocaDeQuadra, type PartidaOperacional, type QuadraOperacional } from "@/engine/quadras";
 import { validarNaipe } from "@/engine/naipe";
 import { ALGORITMO_SORTEIO, ordemDasVagas, sortearEquipes, validarElenco, type ModoVagas } from "@/engine/sorteio";
 import { ErroDeRegra } from "@/lib/erros";
 import { exigirAdministrador } from "@/server/acesso";
-import { distribuirTorneio, idsDeQuadrasOcupadas, regrasDoTorneio, sincronizarChave, trancar, type Tx } from "@/server/banco";
+import { distribuirTorneio, idsDeQuadrasOcupadas, regrasDoTorneio, reservarQuadra, sincronizarChave, trancar, type Tx } from "@/server/banco";
 import { prisma } from "@/server/db";
 
 const ALGORITMO_CHAVE = `${ALGORITMO_SORTEIO}+dupla-eliminacao-v1`;
@@ -704,14 +704,41 @@ export async function devolverPartida(adminId: string, partidaId: string) {
   });
 }
 
-export async function adiantarPartida(adminId: string, partidaId: string) {
-  return operacaoDePartida(adminId, partidaId, async (tx, partida) => {
+export async function adiantarPartida(adminId: string, partidaId: string, quadraId: string | null) {
+  let naQuadra = false;
+  const resultado = await operacaoDePartida(adminId, partidaId, async (tx, partida) => {
     if (!partidaEntraNaFila(partida.status, partida.equipeAId, partida.equipeBId)) {
       throw new ErroDeRegra("Só um jogo com os dois adversários definidos pode ser adiantado.");
     }
-    await tx.partida.update({ where: { id: partida.id }, data: { adiantadaEm: new Date() } });
-    await distribuirTorneio(tx, partida.torneioId);
+    const agora = new Date();
+    const [torneio, partidas, vinculos, ocupadasFora] = await Promise.all([
+      tx.torneio.findUniqueOrThrow({ where: { id: partida.torneioId } }),
+      tx.partida.findMany({ where: { torneioId: partida.torneioId } }),
+      tx.torneioQuadra.findMany({
+        where: { torneioId: partida.torneioId },
+        include: { quadra: true },
+        orderBy: [{ ordem: "asc" }, { id: "asc" }],
+      }),
+      idsDeQuadrasOcupadas(tx, partida.torneioId),
+    ]);
+    const livres = listarQuadrasLivres({
+      quadras: vinculos.map((vinculo) => ({
+        id: vinculo.quadraId,
+        nome: vinculo.quadra.nome,
+        habilitada: vinculo.habilitada,
+        indisponivelAte: vinculo.indisponivelAte?.getTime() ?? null,
+      })),
+      partidas: partidas.map((item) => ({ status: item.status, quadraId: item.quadraId })),
+      ocupadasFora,
+      agora: agora.getTime(),
+      maxSimultaneas: torneio.quadrasSimultaneas,
+    });
+    const escolhida = quadraId && livres.some((quadra) => quadra.id === quadraId) ? quadraId : null;
+    await tx.partida.update({ where: { id: partida.id }, data: { adiantadaEm: agora } });
+    if (escolhida) naQuadra = await reservarQuadra(tx, partida.id, escolhida, "AGENDADA");
+    if (!quadraId || naQuadra) await distribuirTorneio(tx, partida.torneioId, agora);
   });
+  return { ...resultado, naQuadra };
 }
 
 export async function trocarQuadra(adminId: string, partidaId: string, quadraId: string) {

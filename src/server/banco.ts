@@ -186,7 +186,7 @@ export async function idsDeQuadrasOcupadas(tx: Tx, excetoTorneioId?: string) {
   return new Set(ocupadas.flatMap((partida) => (partida.quadraId ? [partida.quadraId] : [])));
 }
 
-async function reservarQuadra(tx: Tx, partidaId: string, quadraId: string, status: string) {
+export async function reservarQuadra(tx: Tx, partidaId: string, quadraId: string, status: string) {
   const reservadas = await tx.$executeRaw`
     UPDATE "Partida"
     SET "quadraId" = ${quadraId}, "status" = CAST(${status} AS "StatusPartida")

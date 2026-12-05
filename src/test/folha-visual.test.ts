@@ -1,13 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { construirFolha16 } from "@/engine/folha-16";
 import { construirFolha32 } from "@/engine/folha-32";
-import { gradeDaFolha, ligacoesDaFolha, tracadosDasLigacoes } from "@/components/folha-visual";
+import { gradeDaFolha, ligacoesDaFolha, tomDaCelula, tracadosDasLigacoes } from "@/components/folha-visual";
 
 function codigosEsperados(quantidade: number) {
   return Array.from({ length: quantidade }, (_, indice) => String(indice + 1));
 }
 
 describe("chave visual da folha", () => {
+  it("pinta em jogo, próximo e realizado, e deixa folga e espera neutras", () => {
+    expect(tomDaCelula("EM_ANDAMENTO")).toBe("andamento");
+    expect(tomDaCelula("PAUSADA")).toBe("andamento");
+    expect(tomDaCelula("PRONTA")).toBe("proximo");
+    expect(tomDaCelula("AGENDADA")).toBe("proximo");
+    expect(tomDaCelula("CONCLUIDA")).toBe("realizado");
+    expect(tomDaCelula("BYE")).toBe("neutro");
+    expect(tomDaCelula("AGUARDANDO")).toBe("neutro");
+    expect(tomDaCelula("VAZIA")).toBe("neutro");
+    expect(tomDaCelula("NAO_NECESSARIA")).toBe("neutro");
+  });
+
   it("coloca cada jogo da tabela de 16 uma única vez, sem caixas sobrepostas", () => {
     const grade = gradeDaFolha("FOLHA_16");
     expect(grade.celulas.map((celula) => celula.codigo).sort((a, b) => Number(a) - Number(b))).toEqual(codigosEsperados(30));

@@ -122,14 +122,38 @@ export function gradeDaFolha(modelo: "FOLHA_16" | "FOLHA_32"): GradeDaFolha {
   return modelo === "FOLHA_32" ? GRADE_32 : GRADE_16;
 }
 
+export type TomDaCelula = "andamento" | "proximo" | "realizado" | "neutro";
+
+export function tomDaCelula(status: string): TomDaCelula {
+  if (status === "EM_ANDAMENTO" || status === "PAUSADA") return "andamento";
+  if (status === "PRONTA" || status === "AGENDADA") return "proximo";
+  if (status === "CONCLUIDA") return "realizado";
+  return "neutro";
+}
+
+const CLASSE_TOM: Record<Exclude<TomDaCelula, "neutro">, string> = {
+  andamento: "border-[#a86b00] bg-[#ffcc33]",
+  proximo: "border-[#0e4f86] bg-[#8ecfff]",
+  realizado: "border-[#1b7a45] bg-[#7dcea0]",
+};
+
+const LEGENDA: Array<{ tom: Exclude<TomDaCelula, "neutro">; rotulo: string }> = [
+  { tom: "andamento", rotulo: "Em jogo" },
+  { tom: "proximo", rotulo: "Próximo" },
+  { tom: "realizado", rotulo: "Já realizado" },
+];
+
 function Caixa({ celula, partida }: { celula: CelulaDaFolha; partida?: JogoDaFolha }) {
   const status = partida?.status ?? "VAZIA";
+  const tom = tomDaCelula(status);
   const ladoA = textoDoLado(partida?.equipeA?.nome, status);
   const ladoB = textoDoLado(partida?.equipeB?.nome, status);
+  const classe = tom === "neutro" ? `bg-white ${celula.abertura ? "border-coral" : "border-navy/30"}` : CLASSE_TOM[tom];
   return (
     <article
-      className={`w-full rounded-md border bg-white px-1.5 py-1 shadow-sm ${celula.abertura ? "border-coral" : "border-navy/30"}`}
+      className={`w-full rounded-md border px-1.5 py-1 shadow-sm ${classe}`}
       data-jogo={celula.codigo}
+      data-tom={tom}
     >
       <p className="truncate text-[10px] font-bold leading-none text-ocean">
         {celula.codigo}
@@ -536,6 +560,14 @@ export function FolhaVisual({ partidas, modelo }: { partidas: JogoDaFolha[]; mod
 
   return (
     <div className="rounded-2xl border border-navy/10 bg-foam/80 p-3" data-chave="folha" data-zoom={zoom.toFixed(2)}>
+      <ul className="mb-3 flex flex-wrap gap-3 text-sm font-semibold text-navy" aria-label="Cores da chave">
+        {LEGENDA.map((item) => (
+          <li key={item.tom} className="flex items-center gap-2">
+            <span className={`h-4 w-4 rounded border ${CLASSE_TOM[item.tom]}`} data-legenda={item.tom} />
+            {item.rotulo}
+          </li>
+        ))}
+      </ul>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <button type="button" className="rounded-xl border border-navy/15 bg-white px-4 py-2 text-sm font-semibold text-navy disabled:opacity-40" onClick={() => definirZoom(zoom / 1.25)} disabled={zoom <= 0.5} aria-label="Reduzir a chave">
           Reduzir
